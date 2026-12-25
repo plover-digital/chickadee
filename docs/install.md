@@ -19,9 +19,9 @@ sudo apt-get install -y qemu-system-x86 qemu-utils libguestfs-tools isc-dhcp-cli
   iproute2 util-linux bubblewrap python3 curl gpgv ubuntu-keyring xz-utils build-essential linux-image-generic
 ```
 
-Install Go **1.26.11** from the official [Go downloads](https://go.dev/dl/) after
+Install Go **1.26.12** from the official [Go downloads](https://go.dev/dl/) after
 verifying its published checksum. The pinned scale-set module declares Go 1.25.3
-and brings newer transitive module requirements; this project uses 1.26.11 for
+and brings newer transitive module requirements; this project uses 1.26.12 for
 its documented build and CI. Keep Go's default module checksum database enabled.
 See [Go security baseline](go-security.md) for reproducible source/binary scans
 and controlled upgrade/rollback requirements.
@@ -65,7 +65,7 @@ libguestfs with KVM where available and a software-emulation fallback for
 mounting the image on the host. Job VMs always require KVM. The default build is
 Ubuntu 26.04 with its stock generic kernel on q35, developer tools, and guest-local
 Docker. Inputs are Ubuntu's signed dated rootfs release `20260927`, authenticated
-archive snapshot `20261025T000000Z`, and GitHub runner `2.338.1` with a fixed SHA-256.
+archive snapshot `20261025T000000Z`, and GitHub runner `2.339.1` with a fixed SHA-256.
 SDK and toolcache archives have individually verified hashes; see
 [Ubuntu 26.04 inputs](ubuntu-2604.md). The installed
 kernel version, package list, initrd, manifest and image checksums are retained.

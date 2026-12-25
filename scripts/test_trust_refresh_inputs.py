@@ -95,7 +95,7 @@ class BootstrapCompiler(unittest.TestCase):
                 source = root / 'image'; make_bundle(source)
                 binary = root / 'guest'; binary.write_bytes(b'compiled with wrong Go')
                 manifest = root / 'manifest.json'; manifest.write_text(json.dumps({
-                    'source_commit': commit, 'compiler': 'go1.27.3',
+                    'source_commit': commit, 'compiler': 'go1.26.12',
                     'binary_sha256': hashlib.sha256(binary.read_bytes()).hexdigest()}))
                 tools = root / 'tools'; tools.mkdir(); marker = root / 'copy-started'
                 (tools / 'go').write_text('#!/bin/sh\nprintf "%s: go1.26.10\\n" "$3"\n')

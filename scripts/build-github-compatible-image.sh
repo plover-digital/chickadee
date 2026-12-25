@@ -16,7 +16,7 @@ m=json.load(open(pathlib.Path(sys.argv[1])/'manifest.json'))
 assert m.get('os')=='ubuntu' and m.get('os_version')=='24.04', 'Ubuntu 24.04 source required'
 lock=json.load(open('guest/images/github-ubuntu-2404.json'))
 assert m.get('snapshot')==lock['ubuntu_snapshot'], 'Rebuild the minimal image with the same security snapshot first'
-assert m.get('runner')=='2.338.1', 'Rebuild the minimal image with the reviewed available runner first'
+assert m.get('runner')=='2.339.1', 'Rebuild the minimal image with the reviewed available runner first'
 PY
 # Inputs are exact official release assets; verify even already-cached downloads.
 python3 scripts/fetch-image-tools.py guest/images/github-ubuntu-2404.json build/github-compatible/downloads
@@ -39,7 +39,7 @@ extra=json.load(open('guest/images/github-extra-tools.json'))
 with tarfile.open('build/github-compatible/extra-tools.tar','w') as tar:
  for e in extra['tools']:tar.add(pathlib.Path('build/github-compatible/extra-downloads')/e['filename'],arcname=e['filename'])
 PY
-GOTOOLCHAIN=go1.27.3 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags='-s -w' -o build/github-compatible/chickadee-guest ./cmd/chickadee-guest
+GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags='-s -w' -o build/github-compatible/chickadee-guest ./cmd/chickadee-guest
 virt-customize -a "$out/working.qcow2" \
   --upload build/github-compatible/chickadee-guest:/usr/local/bin/chickadee-guest \
   --upload guest/network.sh:/usr/local/bin/chickadee-network \
@@ -77,7 +77,7 @@ rm "$out/working.qcow2"
 guestfish --ro -a "$out/base.qcow2" -m /dev/sda download /image-packages.txt "$out/packages.txt"
 guestfish --ro -a "$out/base.qcow2" -m /dev/sda download /image-package-provenance.json "$out/package-provenance.json"
 guestfish --ro -a "$out/base.qcow2" -m /dev/sda download /etc/chickadee/image-compatibility.json "$out/compatibility.json"
-GOTOOLCHAIN=go1.27.3 go version -m build/github-compatible/chickadee-guest > "$out/guest-build.txt"
+GOTOOLCHAIN=go1.26.12 go version -m build/github-compatible/chickadee-guest > "$out/guest-build.txt"
 python3 - "$source_dir" "$out" <<'PY'
 import hashlib,json,pathlib,shutil,sys
 src,out=map(pathlib.Path,sys.argv[1:]);m=json.load(open(src/'manifest.json'))

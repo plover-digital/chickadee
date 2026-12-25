@@ -92,7 +92,7 @@ class RuntimeSecurity(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parent.validate(root)
             write('manifest.json', {'os': 'ubuntu', 'trust_refresh': 'emudhra-20261021-v1', 'php_security_refresh': 'USN-8948-1'})
-            write('bootstrap-build-provenance.json', {'compiler': 'go1.27.3', 'binary_sha256': 'a' * 64})
+            write('bootstrap-build-provenance.json', {'compiler': 'go1.26.12', 'binary_sha256': 'a' * 64})
             write('trust-build-provenance.json', {'bootstrap_sha256': 'a' * 64})
             write('php-security.json', {'scope': 'synthetic test report'})
             self.assertEqual(parent.validate(root), 'a' * 64)
@@ -127,11 +127,13 @@ class RuntimeSecurity(unittest.TestCase):
                 with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                     runtime.require_tuple(valid + invalid + '\n', rocky)
 
-    def test_runner_pins_coherent_and_eol_explicit(self):
+    def test_runner_pins_coherent_and_node24_only(self):
         lock = json.loads((ROOT / 'guest/images/runner-linux-x64.json').read_text())
-        self.assertEqual(lock['version'], '2.338.1')
-        self.assertEqual(lock['bundled_node24'], '24.22.1')
-        self.assertIn('EOL', lock['bundled_node20_status'])
+        self.assertEqual(lock['version'], '2.339.1')
+        self.assertEqual(lock['bundled_node24'], '24.24.0')
+        self.assertNotIn('bundled_node20', lock)
+        self.assertEqual({path for path in lock['files_sha256'] if path.startswith('externals/')},
+                         {'externals/node24/bin/node', 'externals/node24_alpine/bin/node'})
         for name in ['scripts/build-image.sh', 'scripts/build-rocky-image.sh']:
             source = (ROOT / name).read_text()
             self.assertIn('runner=' + lock['version'], source)

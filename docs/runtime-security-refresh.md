@@ -7,8 +7,8 @@ Original OS snapshots remain parent provenance; this is a supplemental transacti
 not an operating system upgrade. The guest bootstrap and kernel are retained.
 
 [Node's October security release](https://nodejs.org/en/blog/vulnerability/october-2026-security-releases)
-fixes the supported Node lines. The runner archive still contains EOL Node 20;
-its exact limitation and source provenance are in `runner-linux-x64.json` and
+fixes the supported Node lines. Runner 2.339.1 removes the bundled Node 20.
+The current payload hashes and provenance are in `runner-linux-x64.json` and
 [image security](image-security.md). No individual vendor Node directory is replaced.
 
 Signed Ubuntu archive indexes pin NSS 2:3.98-1ubuntu0.3 on 24.04 and

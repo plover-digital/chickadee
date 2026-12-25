@@ -8,14 +8,14 @@ out=${1:-images}
 for tool in go curl qemu-img virt-resize virt-customize guestfish python3; do command -v "$tool" >/dev/null; done
 source_name=Rocky-10-GenericCloud-Base-10.2-20260525.0.x86_64.qcow2
 source_sha=9fc9e9ff16888bb68ac39b0392e25c9c92684d50c85f1cce6ab549363bbc4b48
-runner=2.338.1
-runner_sha=08e9ccb3604d2462c24b5e33604dc30810296ca15cc65f23cffd4317eb144c37
+runner=2.339.1
+runner_sha=54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f
 mkdir -p build/rocky-downloads "$out"
 fetch() { curl -fsSL --retry 3 --connect-timeout 15 --max-time 600 --proto '=https' --tlsv1.2 "$1" -o "$2"; }
 [[ -e build/rocky-downloads/source.qcow2 ]] || fetch "https://download.rockylinux.org/pub/rocky/10.2/images/x86_64/$source_name" build/rocky-downloads/source.qcow2
 printf '%s  %s\n' "$source_sha" build/rocky-downloads/source.qcow2 | sha256sum --check
-[[ -e build/rocky-downloads/runner.tar.gz ]] || fetch "https://github.com/actions/runner/releases/download/v$runner/actions-runner-linux-x64-$runner.tar.gz" build/rocky-downloads/runner.tar.gz
-printf '%s  %s\n' "$runner_sha" build/rocky-downloads/runner.tar.gz | sha256sum --check
+[[ -e build/rocky-downloads/runner-$runner.tar.gz ]] || fetch "https://github.com/actions/runner/releases/download/v$runner/actions-runner-linux-x64-$runner.tar.gz" build/rocky-downloads/runner-$runner.tar.gz
+printf '%s  %s\n' "$runner_sha" build/rocky-downloads/runner-$runner.tar.gz | sha256sum --check
 # Reuse only portable Go/Node toolcache archives. Ubuntu Python binaries need
 # Ubuntu's library layout and must not be copied into a Rocky root filesystem.
 python3 - <<'PY'
@@ -56,7 +56,7 @@ for e in entries:
 with tarfile.open('build/rocky-downloads/rpms.tar','w') as tar:
  for e in entries:tar.add(root/e['name'],arcname=e['name'])
 PY
-GOTOOLCHAIN=go1.27.3 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags='-s -w' -o build/chickadee-guest ./cmd/chickadee-guest
+GOTOOLCHAIN=go1.26.12 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags='-s -w' -o build/chickadee-guest ./cmd/chickadee-guest
 export LIBGUESTFS_BACKEND=direct
 if [[ -r /dev/kvm && -w /dev/kvm ]]; then export LIBGUESTFS_BACKEND_SETTINGS=force_kvm; else export LIBGUESTFS_BACKEND_SETTINGS=force_tcg; fi
 qemu-img create -q -f qcow2 build/rocky-base.qcow2 48G
@@ -117,7 +117,7 @@ rm -f /.autorelabel
 PROVISION
 virt-customize --no-network --memsize 2048 -a build/rocky-base.qcow2 \
  --upload build/rocky-downloads/rpms.tar:/tmp/rpms.tar \
- --upload build/rocky-downloads/runner.tar.gz:/tmp/runner.tar.gz \
+ --upload build/rocky-downloads/runner-$runner.tar.gz:/tmp/runner.tar.gz \
  --upload build/rocky-downloads/tools.tar:/tmp/rocky-tools.tar \
  --upload build/rocky-downloads/tool-inputs.json:/tmp/rocky-tool-inputs.json \
  --upload guest/install-rocky-tools.py:/tmp/install-rocky-tools.py \
@@ -154,7 +154,7 @@ cp guest/images/rocky-102-rpms.json "$out/rpm-inputs.json"
 cp guest/images/rocky-102-developer-packages.txt "$out/developer-packages.txt"
 cp build/rocky-downloads/tool-inputs.json "$out/tool-inputs.json"
 printf '{"disk_gib":48,"os":"rocky","os_version":"10.2","architecture":"amd64","machine":"q35","minimum_cpu":"x86-64-v3","source_image":"%s","source_sha256":"%s","runner":"%s","kernel":"%s","software_profile":"native-developer-baseline"}\n' "$source_name" "$source_sha" "$runner" "$version" > "$out/manifest.json"
-GOTOOLCHAIN=go1.27.3 go version -m "build/chickadee-guest" > "$out/guest-build.txt"
+GOTOOLCHAIN=go1.26.12 go version -m "build/chickadee-guest" > "$out/guest-build.txt"
 (cd "$out" && sha256sum base.qcow2 "vmlinuz-$version" "initrd-$version" manifest.json packages.txt package-provenance.json ca-trust.json php-security.json runtime-security.json runtime-trust.json guest-build.txt rpm-inputs.json tool-inputs.json developer-packages.txt > SHA256SUMS)
 chmod 0444 "$out"/*
 echo 'Rocky 10.2 q35 bundle built; perform READY and real-job validation before deployment.'

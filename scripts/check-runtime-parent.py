@@ -14,7 +14,7 @@ def validate(root):
     bootstrap = read('bootstrap-build-provenance.json')
     trust = read('trust-build-provenance.json')
     digest = bootstrap['binary_sha256']
-    if bootstrap['compiler'] != 'go1.27.3' or not re.fullmatch('[0-9a-f]{64}', digest) or trust['bootstrap_sha256'] != digest:
+    if bootstrap['compiler'] != 'go1.26.12' or not re.fullmatch('[0-9a-f]{64}', digest) or trust['bootstrap_sha256'] != digest:
         raise ValueError('parent bootstrap provenance mismatch')
     php = read('php-security.json')
     if manifest['os'] == 'ubuntu' and manifest.get('php_security_refresh') != 'USN-8948-1':

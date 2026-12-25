@@ -75,15 +75,13 @@ security and deployment acceptance.
 
 ## Runner availability and toolchains
 
-Linux image builders pin the complete official [Runner 2.338.1](https://github.com/actions/runner/releases/tag/v2.338.1)
-archive, published October 22. Its release-body checksum and GitHub asset digest
+Linux image builders pin the complete official [Runner 2.339.1](https://github.com/actions/runner/releases/tag/v2.339.1)
+archive, published December 16, 2026. Its release-body checksum and GitHub asset digest
 agree. The release is mutable and has no attached detached signature; the lock
 records the exact bytes and source commit rather than claiming a signed release.
-The payload contains Node 24.22.1, private .NET 8.0.32 and PKCS/ASN.1 10.0.13.
-It also retains EOL Node 20.20.2. Internal helpers default to Node 24, but action
-selection depends on server migration flags and workflow overrides. Updating the
-bundle does not establish that every Node 20 action path is disabled. Do not
-replace individual vendor runtime directories or describe Node 20 as patched.
+The payload contains Node 24.24.0, private .NET 8.0.34 and PKCS 10.0.16.
+The archive no longer bundles Node 20. Install into an empty runner directory
+so an older image cannot leave obsolete runtimes behind.
 
 GitHub's [update policy](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)
 requires updating within 30 days of availability when automatic updates are
@@ -100,7 +98,7 @@ explicitly install them and own that risk. This is a guest compatibility change.
 See [the incremental runtime update](runtime-security-refresh.md) for current
 Node, .NET, browser and native trust inputs. Inventory and package fixes do not
 certify every HTTPS client or a complete developer image.
-Guest bootstrap compilation explicitly selects `GOTOOLCHAIN=go1.27.3`.
+Guest bootstrap compilation explicitly selects `GOTOOLCHAIN=go1.26.12`.
 
 To generate a proposed Go lock without overwriting the reviewed input:
 

@@ -18,9 +18,9 @@ binary,manifest=map(pathlib.Path,sys.argv[1:]);record=json.loads(manifest.read_t
 commit=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
 assert subprocess.check_output(['git','rev-parse',record['source_commit']],text=True).strip()==commit, 'bootstrap source must match this exact combined source'
 assert hashlib.file_digest(binary.open('rb'),'sha256').hexdigest()==record['binary_sha256'], 'bootstrap manifest checksum mismatch'
-assert record['compiler']=='go1.27.3', 'patched compiler required'
+assert record['compiler']=='go1.26.12', 'patched compiler required'
 actual=subprocess.check_output(['go','version','-m',str(binary)],text=True).splitlines()[0]
-assert actual == str(binary)+': '+record['compiler'], 'actual bootstrap compiler must match the manifest go1.27.3'
+assert actual == str(binary)+': '+record['compiler'], 'actual bootstrap compiler must match the manifest go1.26.12'
 PYBOOT
 python3 scripts/check-image-bundle.py "$source_dir"
 mkdir -p "$out/inputs"

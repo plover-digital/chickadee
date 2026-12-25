@@ -1,16 +1,40 @@
 name: Chickadee smoke
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        type: choice
+        description: Existing runner queue to verify
+        default: default
+        options: [default, ubuntu-2404, rocky-102]
 permissions:
   contents: read
 jobs:
   first:
     if: github.repository == 'plover-digital/chickadee' && github.ref == 'refs/heads/main'
-    runs-on: chickadee
+    runs-on: ${{ inputs.profile == 'ubuntu-2404' && 'chickadee-small-ubuntu-2404' || inputs.profile == 'rocky-102' && 'chickadee-small-rocky-102' || 'chickadee' }}
     timeout-minutes: 5
     outputs:
       runner: ${{ steps.identity.outputs.runner }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify guest isolation and Docker socket ownership
+        env:
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          set -eu
+          test "$(id -u)" = 1000
+          . /etc/os-release
+          case "$PROFILE" in
+            ubuntu-2404) test "$ID:$VERSION_ID" = ubuntu:24.04 ;;
+            rocky-102) test "$ID:$VERSION_ID" = rocky:10.2
+                       test "$(/usr/sbin/getenforce)" = Enforcing ;;
+            default) test "$ID:$VERSION_ID" = ubuntu:26.04 ;;
+            *) exit 1 ;;
+          esac
+          python3 scripts/isolation-probe.py
       - name: Run one real job
         id: identity
         env:
@@ -18,15 +42,31 @@ jobs:
         run: |
           set -eu
           uname -a
-          test "$(id -u)" = 1000
-          test ! -S /var/run/docker.sock
           printf 'runner=%s\n' "$RUNNER_IDENTITY" >> "$GITHUB_OUTPUT"
           printf 'job ran on %s\n' "$RUNNER_IDENTITY"
   second:
     needs: first
-    runs-on: chickadee
+    runs-on: ${{ inputs.profile == 'ubuntu-2404' && 'chickadee-small-ubuntu-2404' || inputs.profile == 'rocky-102' && 'chickadee-small-rocky-102' || 'chickadee' }}
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify guest isolation and Docker socket ownership
+        env:
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          set -eu
+          test "$(id -u)" = 1000
+          . /etc/os-release
+          case "$PROFILE" in
+            ubuntu-2404) test "$ID:$VERSION_ID" = ubuntu:24.04 ;;
+            rocky-102) test "$ID:$VERSION_ID" = rocky:10.2
+                       test "$(/usr/sbin/getenforce)" = Enforcing ;;
+            default) test "$ID:$VERSION_ID" = ubuntu:26.04 ;;
+            *) exit 1 ;;
+          esac
+          python3 scripts/isolation-probe.py
       - name: Confirm a different runner for the next job
         env:
           PREVIOUS_RUNNER: ${{ needs.first.outputs.runner }}

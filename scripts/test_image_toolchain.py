@@ -10,14 +10,14 @@ class ToolchainSelection(unittest.TestCase):
     def test_metadata_commands_override_an_older_go_launcher(self):
         # Execute the real shell command from each builder with an older-launcher
         # stand-in: without an explicit selection it would fetch the module's
-        # older toolchain. No image/QEMU or network is needed for this regression.
+        # default toolchain. No image/QEMU or network is needed for this regression.
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             launcher = root / 'go'
             launcher.write_text('#!/bin/sh\n'
-                'test "$GOTOOLCHAIN" = go1.27.3 || { echo "would select older module toolchain" >&2; exit 42; }\n'
+                'test "$GOTOOLCHAIN" = go1.26.12 || { echo "would select unpinned toolchain" >&2; exit 42; }\n'
                 'test "$1 $2" = "version -m" || exit 43\n'
-                'echo "recorded go1.27.3"\n')
+                'echo "recorded go1.26.12"\n')
             launcher.chmod(0o755)
             for child in ['images', 'build/github-compatible', 'output']:
                 (root / child).mkdir(parents=True)
