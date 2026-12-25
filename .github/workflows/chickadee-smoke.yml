@@ -11,6 +11,11 @@ jobs:
     outputs:
       runner: ${{ steps.identity.outputs.runner }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify guest isolation and Docker socket ownership
+        run: python3 scripts/isolation-probe.py
       - name: Run one real job
         id: identity
         env:
@@ -19,7 +24,6 @@ jobs:
           set -eu
           uname -a
           test "$(id -u)" = 1000
-          test ! -S /var/run/docker.sock
           printf 'runner=%s\n' "$RUNNER_IDENTITY" >> "$GITHUB_OUTPUT"
           printf 'job ran on %s\n' "$RUNNER_IDENTITY"
   second:
@@ -27,6 +31,11 @@ jobs:
     runs-on: chickadee
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify guest isolation and Docker socket ownership
+        run: python3 scripts/isolation-probe.py
       - name: Confirm a different runner for the next job
         env:
           PREVIOUS_RUNNER: ${{ needs.first.outputs.runner }}

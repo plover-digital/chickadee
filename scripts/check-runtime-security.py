@@ -24,6 +24,8 @@ def require_dotnet(actual_sdks, actual_runtimes, lock):
 def main():
     runner = json.loads((ROOT / 'guest/images/runner-linux-x64.json').read_text())
     runner_root = pathlib.Path('/opt/actions-runner')
+    if any((runner_root / 'externals').glob('node20*')):
+        raise ValueError('obsolete Node 20 runner payload')
     for name, expected in runner['files_sha256'].items():
         with (runner_root / name).open('rb') as stream:
             if hashlib.file_digest(stream, 'sha256').hexdigest() != expected:
@@ -36,7 +38,7 @@ def main():
         expected = {'version': 'v' + version, 'options': '--use-openssl-ca', 'file': '/etc/pki/tls/certs/ca-bundle.crt' if rocky else '/etc/ssl/certs/ca-certificates.crt', 'dir': '/etc/pki/tls/certs' if rocky else '/etc/ssl/certs'}
         if output != expected:
             raise ValueError('actual Node version/inherited trust tuple mismatch')
-    report = {'node_caches': nodes, 'runner': runner['version'], 'EOL_vendor_node20_retained': runner['bundled_node20']}
+    report = {'node_caches': nodes, 'runner': runner['version'], 'bundled_node24': runner['bundled_node24']}
     if not pathlib.Path('/etc/rocky-release').exists():
         expected_python = {'3.10.22', '3.11.17', '3.12.15', '3.13.17', '3.14.9'}
         actual_python = {p.parent.name for p in pathlib.Path('/opt/hostedtoolcache/Python').glob('*/x64.complete')}

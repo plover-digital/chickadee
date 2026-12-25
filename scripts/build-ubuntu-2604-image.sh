@@ -54,8 +54,8 @@ checks=[line.split()[0] for line in (root/'SHA256SUMS').read_text().splitlines()
 assert checks==[lock['root_sha256']], 'signed root checksum differs from pinned lock'
 with (root/lock['root_filename']).open('rb') as data:assert hashlib.file_digest(data,'sha256').hexdigest()==lock['root_sha256']
 PY
-[[ -e $downloads/runner.tar.gz ]] || fetch "https://github.com/actions/runner/releases/download/v$runner/actions-runner-linux-x64-$runner.tar.gz" "$downloads/runner.tar.gz"
-printf '%s  %s\n' "$runner_sha" "$downloads/runner.tar.gz" | sha256sum --check
+[[ -e $downloads/runner-$runner.tar.gz ]] || fetch "https://github.com/actions/runner/releases/download/v$runner/actions-runner-linux-x64-$runner.tar.gz" "$downloads/runner-$runner.tar.gz"
+printf '%s  %s\n' "$runner_sha" "$downloads/runner-$runner.tar.gz" | sha256sum --check
 GOTOOLCHAIN=go1.27.3 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags='-s -w' -o "$work/chickadee-guest" ./cmd/chickadee-guest
 xz --decompress --stdout "$downloads/$root_tar" > "$work/root.tar"
 export LIBGUESTFS_BACKEND=direct
@@ -127,7 +127,7 @@ dpkg-query -W > /image-packages.txt
 PROVISION
 virt-customize --memsize 2048 -a "$work/base.qcow2" \
  "${uploads[@]}" \
- --upload "$downloads/runner.tar.gz":/tmp/runner.tar.gz \
+ --upload "$downloads/runner-$runner.tar.gz":/tmp/runner.tar.gz \
  --upload guest/images/ubuntu-2604.json:/tmp/ubuntu-2604-inputs.json \
  --upload "$work/chickadee-guest":/usr/local/bin/chickadee-guest \
  --upload guest/network.sh:/usr/local/bin/chickadee-network \

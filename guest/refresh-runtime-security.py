@@ -118,7 +118,7 @@ def install(directory, runner, lock, expected_bootstrap=None):
     subprocess.run(['chown', '-R', f'{owner.pw_uid}:{owner.pw_gid}', str(target), str(cache), *([] if rocky else ['/opt/hostedtoolcache/Python'])], check=True)
     report = {'schema': 1, 'runner': runner, 'node_toolcache': [t for t in lock['tools'] if t['name'] == 'node'], 'default_node': default, 'python_toolcache': [] if rocky else [t for t in lock['tools'] if t['name'] == 'python'],
               'bootstrap_sha256': bootstrap_sha256,
-              'scope': 'official full runner and Node caches; vendor EOL Node20 retained, no runtime/Listener acceptance implied'}
+              'scope': 'official full runner and Node caches; no runtime/Listener acceptance implied'}
     pathlib.Path('/etc/chickadee/runtime-security.json').write_text(json.dumps(report, indent=2) + '\n')
     inventory = pathlib.Path('/etc/chickadee/image-compatibility.json')
     if inventory.exists():

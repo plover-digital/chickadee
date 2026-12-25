@@ -16,7 +16,7 @@ m=json.load(open(pathlib.Path(sys.argv[1])/'manifest.json'))
 assert m.get('os')=='ubuntu' and m.get('os_version')=='24.04', 'Ubuntu 24.04 source required'
 lock=json.load(open('guest/images/github-ubuntu-2404.json'))
 assert m.get('snapshot')==lock['ubuntu_snapshot'], 'Rebuild the minimal image with the same security snapshot first'
-assert m.get('runner')=='2.338.1', 'Rebuild the minimal image with the reviewed available runner first'
+assert m.get('runner')=='2.339.1', 'Rebuild the minimal image with the reviewed available runner first'
 PY
 # Inputs are exact official release assets; verify even already-cached downloads.
 python3 scripts/fetch-image-tools.py guest/images/github-ubuntu-2404.json build/github-compatible/downloads

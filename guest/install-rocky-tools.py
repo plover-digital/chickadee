@@ -23,7 +23,7 @@ for command,src in [('node','node/22.23.4/x64/bin/node'),('npm','node/22.23.4/x6
     destination=pathlib.Path('/usr/local/bin')/command
     destination.unlink(missing_ok=True);destination.symlink_to(cache/src)
 config=pathlib.Path('/etc/chickadee');config.mkdir(exist_ok=True)
-(config/'runner.env').write_text('RUNNER_TOOL_CACHE=/opt/hostedtoolcache\nAGENT_TOOLSDIRECTORY=/opt/hostedtoolcache\nJAVA_HOME=/usr/lib/jvm/java-21-openjdk\n')
+(config/'runner.env').write_text('RUNNER_TOOL_CACHE=/opt/hostedtoolcache\nAGENT_TOOLSDIRECTORY=/opt/hostedtoolcache\nJAVA_HOME=/usr/lib/jvm/java-21-openjdk\nNODE_OPTIONS=--use-openssl-ca\nSSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt\nSSL_CERT_DIR=/etc/pki/tls/certs\n')
 sudoers=pathlib.Path('/etc/sudoers.d/runner');sudoers.write_text('runner ALL=(ALL) NOPASSWD:ALL\n');sudoers.chmod(0o440)
 report={'status':'native developer baseline; not GitHub hosted image parity','upstream_commit':lock['upstream_commit'],'installed_toolcache':lock['tools'],'remaining':['Docker daemon and compose/buildx','Ubuntu Python toolcache is incompatible; native Rocky Python is installed','Additional Java versions (Rocky 10 provides Java 21)','Full browser, Android, cloud CLI and language SDK inventory']}
 (config/'image-compatibility.json').write_text(json.dumps(report,indent=2)+'\n')
