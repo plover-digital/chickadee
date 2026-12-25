@@ -125,7 +125,7 @@ actual runner-private runtime identity and bootstrap retention, then cold READY
 and cleanup on the existing profile/shapes and a real job under separate
 controlled deployment authorization. Kernel config compatibility is not boot
 proof. Browser Rust/default trust, OneCRL/Chrome Root Store/CT, code-signing,
-credentialed Listener and EOL Node20 limitations remain explicitly scoped.
+and credentialed Listener limitations remain explicitly scoped.
 
 Ubuntu's available bubblewrap versions remain `0.11.1-1ubuntu0.3` (26.04) and
 `0.9.0-1ubuntu0.3` (24.04). [USN-8779-2](https://lists.ubuntu.com/archives/ubuntu-security-announce/2026-September/011208.html)

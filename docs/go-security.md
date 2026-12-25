@@ -22,8 +22,7 @@ body completely before responding, which avoids that race, but source scans repo
 the package as reachable. Rebuild and redeploy the host executables (standalone
 controller, keyless worker, native macOS worker) and the optional macOS netproxy
 module. The Roost broker and website have their own toolchain pin. The
-guest bootstrap does not link `net/http`, so guest images keep Go 1.27.3 for the
-bootstrap and their 1.26.10/1.27.3 tool caches until the next image refresh.
+guest bootstrap uses Go 1.26.12 independently of the hosted tool caches.
 
 Go 1.26.10 and 1.27.3 fix [GO-2026-6809 / CVE-2026-111943](https://pkg.go.dev/vuln/GO-2026-6809).
 The [upstream change](https://go.dev/cl/851047) rejects chains containing any
@@ -33,7 +32,7 @@ not depend on those certificates having been removed from the system trust store
 Rebuild every Go executable, including standalone controllers, workers, guest
 bootstraps and the optional macOS netproxy module. Update OS trust separately for
 non-Go clients. Guest tool caches use 1.26.10 and 1.27.3; the image bootstrap uses
-1.27.3. No runtime dependency versions or wire/state formats change in this patch.
+1.26.12. No runtime dependency versions or wire/state formats change in this patch.
 
 `golang.org/x/sys` is updated from v0.42.0 to v0.44.0, the first version fixing
 [GO-2026-5024](https://pkg.go.dev/vuln/GO-2026-5024). Its affected API is Windows-only;
