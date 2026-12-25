@@ -92,7 +92,7 @@ class RuntimeSecurity(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parent.validate(root)
             write('manifest.json', {'os': 'ubuntu', 'trust_refresh': 'emudhra-20261021-v1', 'php_security_refresh': 'USN-8948-1'})
-            write('bootstrap-build-provenance.json', {'compiler': 'go1.27.3', 'binary_sha256': 'a' * 64})
+            write('bootstrap-build-provenance.json', {'compiler': 'go1.26.12', 'binary_sha256': 'a' * 64})
             write('trust-build-provenance.json', {'bootstrap_sha256': 'a' * 64})
             write('php-security.json', {'scope': 'synthetic test report'})
             self.assertEqual(parent.validate(root), 'a' * 64)

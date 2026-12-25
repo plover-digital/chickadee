@@ -98,7 +98,7 @@ explicitly install them and own that risk. This is a guest compatibility change.
 See [the incremental runtime update](runtime-security-refresh.md) for current
 Node, .NET, browser and native trust inputs. Inventory and package fixes do not
 certify every HTTPS client or a complete developer image.
-Guest bootstrap compilation explicitly selects `GOTOOLCHAIN=go1.27.3`.
+Guest bootstrap compilation explicitly selects `GOTOOLCHAIN=go1.26.12`.
 
 To generate a proposed Go lock without overwriting the reviewed input:
 

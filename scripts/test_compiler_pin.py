@@ -40,7 +40,7 @@ class CompilerPin(unittest.TestCase):
             root = Path(directory)
             launcher = root / 'go'
             launcher.write_text('#!/bin/sh\n'
-                'test "$GOTOOLCHAIN" = go1.27.3 || exit 42\n')
+                'test "$GOTOOLCHAIN" = go1.26.12 || exit 42\n')
             launcher.chmod(0o755)
             env = dict(os.environ, PATH=str(root) + ':' + os.environ['PATH'],
                        GOTOOLCHAIN='auto')
@@ -53,7 +53,7 @@ class CompilerPin(unittest.TestCase):
                     with self.subTest(builder=name, enforced=enforced):
                         command = commands[0]
                         if not enforced:
-                            command = command.replace('GOTOOLCHAIN=go1.27.3 ', '')
+                            command = command.replace('GOTOOLCHAIN=go1.26.12 ', '')
                         result = subprocess.run(['bash', '-c', command], cwd=root,
                                                 env=env, capture_output=True, text=True)
                         self.assertEqual(result.returncode == 0, enforced, result.stderr)
