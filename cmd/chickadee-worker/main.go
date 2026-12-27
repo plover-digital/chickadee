@@ -42,7 +42,25 @@ func main() {
 	jitStdin := flag.Bool("jit-stdin", false, "standalone one-job Landlock runner; read fresh JIT from stdin")
 	child := flag.Bool("landlock-child", false, "internal Landlock sandbox child")
 	childProbe := flag.Bool("landlock-probe", false, "internal Landlock negative-isolation probe")
+	rotate := flag.Bool("rotate-journal", false, "offline keyless QEMU journal rotation with broker acknowledgements on stdin")
 	flag.Parse()
+	if *rotate {
+		if os.Geteuid() == 0 || *check || *githubMode || *githubCleanup || *jitStdin || *child || *childProbe || *landlockCheck || *probe != "" || flag.NArg() != 0 {
+			slog.Error("rotation requires the unprivileged worker and no other mode")
+			os.Exit(1)
+		}
+		c, err := load(*path)
+		if err != nil || c.GitHub != nil || c.IsLandlock() || c.Listen == "" {
+			slog.Error("rotation requires keyless QEMU configuration")
+			os.Exit(1)
+		}
+		if err = worker.RotateJournal(c.StateDir, c.Identity, os.Stdin); err != nil {
+			slog.Error("rotation refused", "reason", err)
+			os.Exit(1)
+		}
+		fmt.Println("Journal rotated to generation", c.Identity.Generation+1)
+		return
+	}
 	if *child {
 		if err := landlockrunner.Child(*childProbe); err != nil {
 			if *childProbe {

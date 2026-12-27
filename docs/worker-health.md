@@ -1,6 +1,6 @@
 # Worker health and journal lifecycle
 
-Status: phase 1 implemented (worker `/v1/health`); phases 2 and 3 are design.
+Status: phase 1 and offline keyless QEMU rotation are implemented. Phase 2 remains a design.
 
 A keyless worker can stop accepting work while it still looks healthy. Its
 process runs, its listener answers and its inventory validates. Until #66, low
@@ -8,7 +8,7 @@ disk and a full journal latched the engine into `draining` with no log line.
 The broker counted the worker as online, and the only visible symptom was that
 its runners disappeared from GitHub. This update makes admission state
 observable, gives operators warning before limits are reached, and replaces
-the fixed lifetime journal with a planned rotation.
+the fixed lifetime journal with operator-controlled generation rotation.
 
 ## Problems
 
@@ -97,24 +97,48 @@ contract is reviewed with its consumer.
   where it has a compatible ready VM, since it cannot boot a new one. Either
   way the broker learns this before reserving, not through a failed `Reserve`.
 
-## Phase 3: planned journal rotation (#29)
+## Phase 3 — offline keyless QEMU rotation (#29)
 
-Follow the drained-rotation design in #29, not age-based expiry:
+Rotate before the journal fills. This is an operator command, never a remote
+worker endpoint. The worker API and configuration stay at version 1. Standalone
+GitHub, Landlock and native workers need separate registration and cleanup
+procedures. Do not use this operation for those modes.
 
-1. The operator drains the worker. Rotation proceeds only once every record is
-   terminal with confirmed QEMU exit and disk removal, nothing is uncertain,
-   and the broker has acknowledged every terminal result.
-2. The worker durably advances a replay fence, such as a journal epoch bound
-   to the worker generation, before it removes old records. Requests from
-   before the fence are rejected after restart.
-3. Diagnostics owned by the removed records are deleted or explicitly retained
-   as part of the same step, so log retention never meets logs it cannot
-   classify.
-4. The new journal version is rejected by older binaries, and the fence and
-   bounded journal are persisted atomically, failing closed on any ambiguity.
+1. Drain the worker. Stop placement and wait for all in-flight operations,
+   confirmed QEMU exits, disk cleanup, terminal records and broker registration
+   reconciliation. Keep the old generation fenced from new work. Resolve any
+   unbound intent or uncertain registration first. Stop the worker service
+   and verify the runtime directory is empty. Keep other workers serving.
+2. From a trusted broker snapshot, produce a private version 1 receipt listing
+   every completed assignment and VM pair for this exact identity. Refuse
+   outstanding or uncertain work and wait past the late-registration guard
+   (at least ten minutes after completion). The receipt is trusted operator
+   input. Do not source it from the worker journal itself, a job or an API client.
 
-Health from phase 1 tells operators when rotation is due. Until phase 3 lands,
-plan a new worker generation before `journal.records` reaches `max_records`.
+   ```json
+   {"version":1,"identity":{"worker_id":"worker","broker_id":"broker","generation":1},
+    "completed":[{"assignment_id":"assignment","vm_id":"0123456789abcdef"}]}
+   ```
+
+3. Install the rotation-capable binary. Use the current configuration and
+   service account to run
+   `chickadee-worker -config /path/to/config.json -rotate-journal < receipt.json`.
+   The command locks the journal and checks exact membership, identity, VM IDs,
+   terminal timestamps, the ten-minute guard and local cleanup. It removes
+   only matching terminal diagnostics and syncs the log directory before
+   atomically committing an empty version 2 journal with generation advanced
+   by one. Unrelated logs stay protected. Back up needed diagnostics privately
+   before rotation. An interruption before commit may leave fewer diagnostics.
+4. On any ambiguous error, keep admission stopped and inspect the durable
+   generation. Retry only against the unchanged old journal. Never roll back
+   a committed fence. Older binaries reject journal v2. A host without a
+   local ownership claim needs a separate offline migration to fresh owned
+   state before rotation.
+5. Advance the worker configuration to the committed generation, start the
+   worker, and verify authenticated inventory, old-generation rejection and
+   READY capacity. Update the matching broker identity and restart the single
+   broker under the deployment runbook. Never run parallel listeners. Check
+   that the broker sees the new generation and that admission is open.
 
 ## Operator guidance
 

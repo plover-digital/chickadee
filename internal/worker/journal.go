@@ -21,6 +21,7 @@ import (
 
 const (
 	Version         = 1
+	rotatedVersion  = 2
 	MaxRecords      = 1024
 	MaxJournalBytes = 2 << 20
 )
@@ -129,6 +130,10 @@ func privateFile(path string, flags int) (*os.File, error) {
 // fences old requests while preserving their records and consumed-VM tombstones.
 // Existing records need explicit local exit recovery, never lease-based reuse.
 func Open(dir string, identity Identity) (*Journal, error) {
+	return openJournal(dir, identity, false)
+}
+
+func openJournal(dir string, identity Identity, rotation bool) (*Journal, error) {
 	if !validIdentity(identity) {
 		return nil, ErrFenced
 	}
@@ -155,6 +160,7 @@ func Open(dir string, identity Identity) (*Journal, error) {
 	fail := func(err error) (*Journal, error) { lock.Close(); return nil, err }
 	file, err := privateFile(filepath.Join(dir, "state.json"), syscall.O_RDONLY)
 	if err == nil {
+		j.data = snapshot{}
 		dec := json.NewDecoder(io.LimitReader(file, MaxJournalBytes+1))
 		dec.DisallowUnknownFields()
 		err = dec.Decode(&j.data)
@@ -178,6 +184,12 @@ func Open(dir string, identity Identity) (*Journal, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fail(err)
 	}
+	if rotation {
+		if err != nil || identity != j.data.Identity {
+			return fail(ErrFenced)
+		}
+		return j, nil
+	}
 	needsRewrite := false
 	for _, record := range j.data.Records {
 		if record.State == Terminal && record.Request.WorkFolder != "" {
@@ -200,7 +212,7 @@ func Open(dir string, identity Identity) (*Journal, error) {
 	return j, nil
 }
 func (j *Journal) validate() error {
-	if j.data.Version != Version || !validIdentity(j.data.Identity) || j.data.Records == nil || len(j.data.Records) > MaxRecords {
+	if (j.data.Version != Version && j.data.Version != rotatedVersion) || (j.data.Version == rotatedVersion && j.data.Identity.Generation < 2) || !validIdentity(j.data.Identity) || j.data.Records == nil || len(j.data.Records) > MaxRecords {
 		return fmt.Errorf("invalid worker journal schema")
 	}
 	vms := map[string]bool{}
@@ -225,7 +237,7 @@ func (j *Journal) validate() error {
 	return nil
 }
 func (j *Journal) clone() snapshot {
-	next := snapshot{Version: Version, Identity: j.data.Identity, Records: make(map[string]Record, len(j.data.Records))}
+	next := snapshot{Version: j.data.Version, Identity: j.data.Identity, Records: make(map[string]Record, len(j.data.Records))}
 	for id, r := range j.data.Records {
 		next.Records[id] = r
 	}
