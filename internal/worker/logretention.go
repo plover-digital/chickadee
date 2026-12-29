@@ -29,6 +29,11 @@ func (e *Engine) pruneLogsLocked() error {
 			completed[record.Request.VMID] = true
 		}
 	}
+	e.journal.mu.Lock()
+	for id := range e.journal.usedVM {
+		completed[id] = true
+	}
+	e.journal.mu.Unlock()
 	for id := range e.entries {
 		delete(completed, id)
 	}

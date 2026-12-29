@@ -33,6 +33,7 @@ type Profile struct {
 	Warm       int                        `json:"warm_pool"`
 }
 type Config struct {
+	Archive                   *ArchiveConfig     `json:"terminal_archive,omitempty"`
 	ProtectedPaths            []string           `json:"-"`
 	LandlockDenyPrefixes      []string           `json:"landlock_deny_prefixes,omitempty"`
 	Cgroup                    *host.CgroupConfig `json:"cgroup,omitempty"`
