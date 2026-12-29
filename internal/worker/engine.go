@@ -64,20 +64,21 @@ type instance struct {
 	cpuIDs        []int
 }
 type Engine struct {
-	mu         sync.Mutex
-	config     Config
-	journal    *Journal
-	start      startMachine
-	spaceCheck func(Config, int64) error
-	profiles   map[string]Profile
-	entries    map[string]*instance
-	changed    chan struct{}
-	draining   bool
-	fatal      error
-	closed     bool
-	runResults map[string]bool
-	waiters    int
-	nextBoot   map[string]time.Time
+	archiveRetry bool
+	mu           sync.Mutex
+	config       Config
+	journal      *Journal
+	start        startMachine
+	spaceCheck   func(Config, int64) error
+	profiles     map[string]Profile
+	entries      map[string]*instance
+	changed      chan struct{}
+	draining     bool
+	fatal        error
+	closed       bool
+	runResults   map[string]bool
+	waiters      int
+	nextBoot     map[string]time.Time
 	// deferred holds the capacity refusal for a profile in boot backoff.
 	deferred map[string]error
 	// journalFullLogged limits the full-journal warning to once per episode.
@@ -236,6 +237,9 @@ func openEngine(c Config, start startMachine, reap func(string) error, check fun
 	if err = spaceCheck(c, 0); err != nil {
 		return fail(err)
 	}
+	if err = j.enableArchive(c.Archive); err != nil {
+		return fail(err)
+	}
 	e := &Engine{config: c, journal: j, start: start, spaceCheck: spaceCheck, profiles: map[string]Profile{}, entries: map[string]*instance{}, changed: make(chan struct{}), nextBoot: map[string]time.Time{}, deferred: map[string]error{}, capacityRetry: defaultCapacityRetry, diskAvailable: availableDisk}
 	for _, profile := range c.Profiles {
 		e.profiles[profile.ID] = profile
@@ -266,7 +270,24 @@ func (e *Engine) maintainLocked() {
 		return
 	}
 	if e.journal.Full() {
-		// No warm VM can be reserved until rotation (#29). Release idle,
+		// A burst can fill the window before the guard expires.
+		if e.config.Archive != nil && !e.archiveRetry {
+			e.archiveRetry = true
+			time.AfterFunc(time.Minute, func() {
+				e.mu.Lock()
+				defer e.mu.Unlock()
+				e.archiveRetry = false
+				if e.closed || e.draining || e.fatal != nil {
+					return
+				}
+				if err := e.journal.retryArchive(); err != nil {
+					e.failLocked(err)
+					return
+				}
+				e.maintainLocked()
+			})
+		}
+		// Release idle,
 		// credential-free capacity instead of booting more.
 		retired := false
 		for _, v := range e.entries {
@@ -621,16 +642,11 @@ func (e *Engine) findLocked(assignmentID string) (Record, *instance, error) {
 	if !idPattern.MatchString(assignmentID) {
 		return Record{}, nil, ErrConflict
 	}
-	records, err := e.journal.Records()
+	record, err := e.journal.lookup(assignmentID)
 	if err != nil {
 		return Record{}, nil, err
 	}
-	for _, record := range records {
-		if record.Request.AssignmentID == assignmentID {
-			return record, e.entries[record.Request.VMID], nil
-		}
-	}
-	return Record{}, nil, ErrNotFound
+	return record, e.entries[record.Request.VMID], nil
 }
 func (e *Engine) Reserve(ctx context.Context, identity Identity, assignmentID, profileID string) (Record, error) {
 	e.mu.Lock()
@@ -673,8 +689,7 @@ func (e *Engine) Reserve(ctx context.Context, identity Identity, assignmentID, p
 			e.mu.Unlock()
 			return Record{}, fmt.Errorf("worker draining")
 		}
-		// Refuse before reserving, evicting or booting anything (#29: terminal
-		// records are never pruned, so this persists until rotation).
+		// Refuse before reserving, evicting or booting anything.
 		if e.journal.Full() {
 			e.refuseFullJournalLocked()
 			e.mu.Unlock()

@@ -10,7 +10,7 @@ its runners disappeared from GitHub. This update makes admission state
 observable, gives operators warning before limits are reached, and replaces
 the fixed lifetime journal with operator-controlled generation rotation.
 
-## Problems
+## Original failure modes
 
 1. **Admission state is not observable.** Inventory exposes one `draining`
    boolean. It cannot tell an operator drain from a fatal latch or a temporary
@@ -62,7 +62,7 @@ request fields. It returns:
     skip it too.
 - `reasons` lists fixed codes only, never free text, paths or guest output:
   `drain_requested`, `fatal`, `disk_reserve` and `journal_full`.
-- `journal.records` counts every durable record, terminal ones included.
+- `journal.records` counts active inventory records, including recent terminal records. Archived history is excluded.
   After a journal persistence failure, health still answers `stopped` with
   `fatal`, while inventory and other routes return `unavailable`.
 - `disk` reports the same figures the admission check uses, so an operator
@@ -96,6 +96,35 @@ contract is reviewed with its consumer.
 - Skip `stopped` workers when placing work. Place on a `refusing` worker only
   where it has a compatible ready VM, since it cannot boot a new one. Either
   way the broker learns this before reserving, not through a failed `Reserve`.
+
+## Automatic terminal history for keyless QEMU workers
+
+With a compatible broker, opt in with `"terminal_archive": {"keep": []}`
+in the worker configuration. Configuration and worker API stay at v1.
+Inventory now contains a window of records. Require a broker that looks up
+individual outstanding assignments by Status and fences missing reservations.
+Before enabling, drain, confirm cleanup and back up the private state and
+configuration. Include IDs of any terminal assignments still required in
+inventory in `keep` (up to 64). This is especially important if reconciliation
+is blocked. Missing pins fail startup. Keep unresolved broker history intact.
+Standalone and Landlock modes are excluded.
+
+At 960 records the worker moves the oldest eligible terminal records into
+a private, digest-linked segment, targeting 480 active records. It retains
+pinned records, nonterminal executions and the most recent ten minutes.
+At capacity it stops admission and retries after the guard. Each segment
+is synced before replacing the active state. An orphan file after interruption
+is ignored. Status and replay protection cover both active and archived records.
+Archiving makes no assertion about external registration cleanup.
+
+The first split commits local journal v3. Keep the entire directory together.
+Missing or corrupt linked segments prevent startup. Monitor disk space and
+memory as retained history grows. No segment expiry is implemented.
+Before conversion, rollback requires the original unchanged state. After
+conversion recover forward with a v3-capable worker, same identity and archive
+enabled. Never restore a stale snapshot, run an older binary or use the v1
+offline receipt against a partial inventory. Verify authenticated health,
+READY profiles and normal job completion on one host before upgrading another.
 
 ## Phase 3 — offline keyless QEMU rotation (#29)
 

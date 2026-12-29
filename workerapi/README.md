@@ -35,6 +35,12 @@ commands, exit proofs or customer policy are accepted remotely.
 | `/v1/drain` | None | Stops new admission; running jobs finish under their deadlines |
 | `/v1/health` | None | Optional. Admission `open`/`refusing`/`stopped`, fixed reason codes, journal and disk headroom ([design](../docs/worker-health.md)). Workers without the route (older releases, the native macOS worker) answer 404, reported as `ErrUnsupported`. Admission and reason values are closed sets; adding one needs a new route or version |
 
+With the optional [terminal archive](../docs/worker-health.md), inventory
+includes all live reservations and a bounded terminal window. Use status for
+historical assignment lookups. Omission from inventory never proves absence.
+Journal health reports the window size. Archived assignments and VM IDs remain
+fenced, including across restarts.
+
 Successful envelopes contain `version: 1` and either `inventory`, `record`,
 `health` or neither for acknowledgements. Records contain identities, assignment/VM IDs,
 image-content digest, resources and state. `completed_at` records the worker's

@@ -87,17 +87,20 @@ type ExitProof struct {
 }
 
 type snapshot struct {
+	Previous string            `json:"previous,omitempty"`
 	Version  int               `json:"version"`
 	Identity Identity          `json:"identity"`
 	Records  map[string]Record `json:"records"`
 }
 
 type Journal struct {
-	mu       sync.Mutex
-	dir      string
-	lock     *os.File
-	data     snapshot
-	poisoned bool
+	history      map[string]Record
+	usedVM, keep map[string]bool
+	mu           sync.Mutex
+	dir          string
+	lock         *os.File
+	data         snapshot
+	poisoned     bool
 	// Overridden by package tests to exercise persistence ambiguity.
 	persist func(snapshot) error
 }
@@ -184,6 +187,15 @@ func openJournal(dir string, identity Identity, rotation bool) (*Journal, error)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fail(err)
 	}
+	if j.data.Version == archiveVersion && (rotation || identity != j.data.Identity || j.data.Previous == "") {
+		return fail(ErrFenced)
+	}
+	if j.data.Version != archiveVersion && j.data.Previous != "" {
+		return fail(errArchive)
+	}
+	if err = j.loadHistory(); err != nil {
+		return fail(err)
+	}
 	if rotation {
 		if err != nil || identity != j.data.Identity {
 			return fail(ErrFenced)
@@ -212,7 +224,7 @@ func openJournal(dir string, identity Identity, rotation bool) (*Journal, error)
 	return j, nil
 }
 func (j *Journal) validate() error {
-	if (j.data.Version != Version && j.data.Version != rotatedVersion) || (j.data.Version == rotatedVersion && j.data.Identity.Generation < 2) || !validIdentity(j.data.Identity) || j.data.Records == nil || len(j.data.Records) > MaxRecords {
+	if (j.data.Version != Version && j.data.Version != rotatedVersion && j.data.Version != archiveVersion) || (j.data.Version == rotatedVersion && j.data.Identity.Generation < 2) || !validIdentity(j.data.Identity) || j.data.Records == nil || len(j.data.Records) > MaxRecords {
 		return fmt.Errorf("invalid worker journal schema")
 	}
 	vms := map[string]bool{}
@@ -237,16 +249,21 @@ func (j *Journal) validate() error {
 	return nil
 }
 func (j *Journal) clone() snapshot {
-	next := snapshot{Version: j.data.Version, Identity: j.data.Identity, Records: make(map[string]Record, len(j.data.Records))}
+	next := snapshot{Previous: j.data.Previous, Version: j.data.Version, Identity: j.data.Identity, Records: make(map[string]Record, len(j.data.Records))}
 	for id, r := range j.data.Records {
 		next.Records[id] = r
 	}
 	return next
 }
 func (j *Journal) commit(next snapshot) error {
-	if err := j.persist(next); err != nil {
+	archived, err := j.split(&next)
+	if err != nil || j.persist(next) != nil {
 		j.poisoned = true
 		return fmt.Errorf("%w: persistence failed", ErrUncertain)
+	}
+	for id, r := range archived {
+		j.history[id] = r
+		j.usedVM[r.Request.VMID] = true
 	}
 	j.data = next
 	return nil
@@ -259,6 +276,9 @@ func (j *Journal) write(next snapshot) error {
 	if len(encoded) > MaxJournalBytes {
 		return fmt.Errorf("worker journal budget exceeded")
 	}
+	return j.writeFile("state.json", encoded)
+}
+func (j *Journal) writeFile(target string, encoded []byte) error {
 	file, err := os.CreateTemp(j.dir, ".state-")
 	if err != nil {
 		return err
@@ -275,7 +295,7 @@ func (j *Journal) write(next snapshot) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	if err = os.Rename(name, filepath.Join(j.dir, "state.json")); err != nil {
+	if err = os.Rename(name, filepath.Join(j.dir, target)); err != nil {
 		return err
 	}
 	dir, err := os.Open(j.dir)
@@ -317,6 +337,15 @@ func (j *Journal) Reserve(request Request) (Record, error) {
 	defer j.mu.Unlock()
 	if err := j.check(request); err != nil {
 		return Record{}, err
+	}
+	if old, ok := j.history[request.AssignmentID]; ok {
+		if old.Request != request {
+			return Record{}, ErrConflict
+		}
+		return old, nil
+	}
+	if j.usedVM[request.VMID] {
+		return Record{}, ErrConflict
 	}
 	if old, ok := j.data.Records[request.AssignmentID]; ok {
 		if old.Request != request {

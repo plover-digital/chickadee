@@ -190,6 +190,9 @@ func load(path string) (configuration, error) {
 	if d.Decode(&c) != nil || d.Decode(new(any)) != io.EOF {
 		return c, fmt.Errorf("invalid worker configuration")
 	}
+	if c.Archive != nil && (c.GitHub != nil || c.IsLandlock() || c.Listen == "") {
+		return c, fmt.Errorf("terminal archive requires keyless QEMU")
+	}
 	c.ProtectedPaths = []string{path, c.TLS.KeyFile, c.TLS.CertificateFile, c.TLS.CAFile}
 	if c.GitHub != nil {
 		c.ProtectedPaths = append(c.ProtectedPaths, c.GitHub.KeyFile, c.GitHub.TokenFile)
